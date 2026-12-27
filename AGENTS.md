@@ -6,7 +6,7 @@
 
 - `src/App.vue` 与 `src/main.css` 负责界面和交互；`src/env.d.ts` 声明 preload 接口。
 - `src-ztools/plugin.json` 定义入口和功能指令；`src-ztools/preload/services.js` 负责本地文件读写和转换。
-- `npm install` 同时安装前端依赖和 preload 的独立依赖；`npm run build` 将页面构建到 `src-ztools/dist/`。`src-ztools/` 是完整插件目录，不能只交付其中的 `dist/`。
+- `npm install` 同时安装前端依赖和 preload 的独立依赖；`npm run build` 将页面构建到 `src-ztools/dist/`，并通过 `scripts/package.mjs` 生成 `dist/csv2json-<版本号>.zpx`。`src-ztools/` 是完整插件目录，不能只交付其中的 `dist/`。
 - preload 使用 CommonJS，及其 Node.js 依赖保持可读；不要压缩或混淆 preload。
 
 ## 数据与交互边界
