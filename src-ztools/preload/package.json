@@ -1,0 +1,6 @@
+{
+  "type": "commonjs",
+  "dependencies": {
+    "csv-parse": "^7.0.3"
+  }
+}

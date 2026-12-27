@@ -1,0 +1,11 @@
+{
+  "name": "ztools-plugin-csv2json",
+  "title": "csv2json",
+  "description": "本地将 CSV 转换为 JSON",
+  "version": "0.1.0",
+  "main": "dist/index.html",
+  "preload": "preload/services.js",
+  "logo": "logo.png",
+  "development": { "main": "http://localhost:5173" },
+  "features": [{ "code": "csv2json", "explain": "CSV 转 JSON", "cmds": ["csv2json", { "type": "files", "label": "CSV 转 JSON", "fileType": "file", "extensions": ["csv"], "minLength": 1, "maxLength": 1 }] }]
+}
