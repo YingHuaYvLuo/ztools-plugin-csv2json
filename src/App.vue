@@ -12,9 +12,14 @@ const dragging = ref(false)
 const message = ref('')
 const error = ref('')
 const filename = computed(() => file.value.split(/[\\/]/).pop() || '')
+// 用户可按任意顺序勾选，预览和导出始终沿用 CSV 中的字段顺序。
 const selectedInOrder = computed(() => [...selected.value].sort((a, b) => a - b))
-const visibleFields = computed(() => headers.value.map((name, index) => ({ name, index })).filter(field =>
-  field.name.toLowerCase().includes(query.value.trim().toLowerCase()) && (!onlySelected.value || selected.value.includes(field.index))))
+const visibleFields = computed(() => {
+  const selectedIndices = new Set(selected.value)
+  const search = query.value.trim().toLowerCase()
+  return headers.value.map((name, index) => ({ name, index })).filter(field =>
+    field.name.toLowerCase().includes(search) && (!onlySelected.value || selectedIndices.has(field.index)))
+})
 
 async function loadFile(path: string) {
   if (busy.value) return
@@ -22,6 +27,7 @@ async function loadFile(path: string) {
   error.value = ''
   message.value = ''
   try {
+    // 新文件解析成功后再替换当前状态，解析失败时保留原有选择。
     const data = await window.services.inspect(path)
     file.value = path
     headers.value = data.headers
@@ -53,6 +59,7 @@ function dropFile(event: DragEvent) {
 }
 
 function selectVisible(checked: boolean) {
+  // 批量操作只影响当前筛选结果，保留被搜索或“只看已选”隐藏的选择。
   const current = new Set(selected.value)
   for (const field of visibleFields.value) checked ? current.add(field.index) : current.delete(field.index)
   selected.value = [...current]
@@ -85,6 +92,7 @@ async function openEditor() {
 }
 
 onMounted(() => {
+  // 从 ZTools 搜索框匹配文件进入时，文件路径包含在 payload 数组中。
   window.ztools.onPluginEnter((action) => {
     const payload = action.payload as unknown
     if (action.type === 'files' && Array.isArray(payload) && typeof payload[0]?.path === 'string') void loadFile(payload[0].path)
@@ -94,13 +102,13 @@ onMounted(() => {
 
 <template>
   <main class="app" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="dropFile">
-    <header><div class="brand">{ }</div><div><h1>csv2json</h1><p>简单、私密的表格数据转换</p></div><span class="badge">本地处理</span></header>
-    <section class="upload" :class="{ dragging }">
+    <section class="upload" :class="{ dragging, 'upload-compact': file }">
       <div class="upload-icon">↥</div>
       <div class="upload-copy"><h2>{{ filename || '拖入或选择 CSV 文件' }}</h2><p>{{ file ? '已读取首行字段，可在下方选择需要保留的列' : '仅在本机处理 · 支持 UTF-8 编码' }}</p></div>
       <button class="secondary" :disabled="busy" @click="openFile">{{ file ? '更换文件' : '选择文件' }}</button>
     </section>
     <template v-if="file">
+      <div class="workspace">
       <section class="panel">
         <div class="section-title"><div><span class="step">01</span><h2>选择字段</h2><span class="muted">已选 {{ selected.length }} / {{ headers.length }}</span></div></div>
         <div class="field-tools"><input v-model="query" class="search" type="search" placeholder="搜索字段名称" aria-label="搜索字段名称"><label class="selected-filter"><input v-model="onlySelected" type="checkbox"> 只看已选</label></div>
@@ -108,6 +116,7 @@ onMounted(() => {
         <div class="fields"><label v-for="field in visibleFields" :key="field.index" class="field" :title="field.name"><input v-model="selected" type="checkbox" :value="field.index" :disabled="busy"><span>{{ field.name }}</span></label><p v-if="!visibleFields.length" class="empty">没有匹配的字段</p></div>
       </section>
       <section class="panel"><div class="section-title"><div><span class="step">02</span><h2>数据预览</h2><span class="muted">按字段查看前 {{ preview.length }} 行</span></div></div><div class="table-wrap"><table><thead><tr><th>字段</th><th v-for="(_, n) in preview" :key="n">第 {{ n + 1 }} 行</th></tr></thead><tbody><tr v-for="i in selectedInOrder" :key="i"><th :title="headers[i]">{{ headers[i] }}</th><td v-for="(row, n) in preview" :key="n" :title="row[i]">{{ row[i] }}</td></tr></tbody></table><p v-if="!preview.length || !selected.length" class="empty">{{ !selected.length ? '选择字段后查看预览' : '文件中没有数据行' }}</p></div></section>
+      </div>
       <footer><span>值保留为文本 · 编辑器最多 5 MB，跳转内容可能写入 ZTools 本地日志</span><div class="footer-actions"><button class="secondary" :disabled="busy || !selected.length" @click="openEditor">打开 json-editor</button><button class="primary" :disabled="busy || !selected.length" @click="save">{{ busy ? '处理中…' : '导出 JSON' }} <span>→</span></button></div></footer>
     </template>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p><p v-if="message" class="notice success" role="status">{{ message }}</p>

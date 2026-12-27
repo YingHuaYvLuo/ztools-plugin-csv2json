@@ -11,6 +11,7 @@ function reader(file) {
   }
   const source = fs.createReadStream(file)
   const parser = parse({ bom: true, skip_empty_lines: true })
+  // 文件读取失败时将错误传给解析器；提前结束预览时关闭文件流。
   source.on('error', error => parser.destroy(error))
   parser.on('close', () => source.destroy())
   return source.pipe(parser)
@@ -52,9 +53,11 @@ async function* selectedRows(file, headers, selected) {
     if (first) {
       first = false
       validateHeaders(row)
+      // 导出前重新读取表头，确保字段选择仍对应当前文件。
       if (JSON.stringify(row) !== JSON.stringify(headers)) throw new Error('CSV 表头已变化，请重新选择文件。')
       continue
     }
+    // 字段名来自文件，使用无原型对象以原样保留特殊字段名。
     const obj = Object.create(null)
     for (const i of selected) obj[headers[i]] = row[i]
     yield JSON.stringify(obj)
@@ -67,6 +70,7 @@ async function convert(file, destination, headers, selected) {
   const sourceStat = await fsp.stat(file)
   try {
     const targetStat = await fsp.stat(destination)
+    // 比较文件身份而非路径文本，防止通过硬链接或符号链接覆盖源文件。
     if (sourceStat.dev === targetStat.dev && sourceStat.ino === targetStat.ino) throw new Error('输出文件不能与原 CSV 相同。')
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
